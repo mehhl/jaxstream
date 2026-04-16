@@ -110,7 +110,7 @@ async def test_livestream_convenience(free_port):
             raw = await asyncio.wait_for(ws.recv(), timeout=2.0)
             data = msgpack.unpackb(raw, timestamp=3)
             assert data["default"]["data"] == 1
-            assert "sourced_time" in data["default"]
+            assert "sourced_time" in data
             assert "processed_time" in data
     finally:
         _streamer_mod._global_streamer = old_global

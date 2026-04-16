@@ -56,9 +56,9 @@ class WebsocketStreamer:
         self._server_thread.start()
         logging.info(f"WebSocket streamer thread started on port {self.port}")
 
-    def broadcast(self, stream: Livestream, raw: Content) -> None:
+    def broadcast(self, stream: Livestream, raw: Content, metadata: dict | None = None) -> None:
         """Queue content for broadcast to all connected clients."""
-        self._message_queue.put((stream, raw))
+        self._message_queue.put((stream, raw, metadata or {}))
 
     def _run_server(self):
         """Run the async server in its own event loop."""
@@ -85,8 +85,9 @@ class WebsocketStreamer:
             """Send queued messages to all clients."""
             while True:
                 if not self._message_queue.empty():
-                    stream, raw = self._message_queue.get()
+                    stream, raw, metadata = self._message_queue.get()
                     message = {stream: process(raw, stream=stream)}
+                    message |= metadata
                     message |= {"processed_time": _msgpack_time_now()}
                     message = self._packer.pack(message)
 
@@ -136,7 +137,8 @@ def _ensure_global_streamer():
 
 def livestream(streams: dict[Livestream, Content]):
     _ensure_global_streamer()
+    sourced_time = _msgpack_time_now()
     for stream, raw in streams.items():
         _global_streamer.broadcast(  # pyright: ignore[reportOptionalMemberAccess]
-            stream, raw | {"sourced_time": _msgpack_time_now()}
+            stream, raw, metadata={"sourced_time": sourced_time}
         )
