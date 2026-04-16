@@ -3,6 +3,15 @@ import socket
 import pytest
 
 from livestreaming.content import ContentManagement
+import livestreaming.streamer as _streamer_mod
+
+
+@pytest.fixture(autouse=True)
+def reset_global_streamer():
+    """Reset the module-level _global_streamer between tests."""
+    original = _streamer_mod._global_streamer
+    yield
+    _streamer_mod._global_streamer = original
 
 
 @pytest.fixture(autouse=True)
