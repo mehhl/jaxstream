@@ -94,26 +94,21 @@ async def test_client_disconnect(streamer, free_port):
 @pytest.mark.asyncio
 async def test_livestream_convenience(free_port):
     """End-to-end test of the global livestream() function."""
-    # Patch the global streamer to use our free port
-    old_global = _streamer_mod._global_streamer
-    _streamer_mod._global_streamer = None
-
+    # Inject a streamer on our free port into the global slot
+    # (reset_global_streamer autouse fixture handles cleanup)
     s = WebsocketStreamer(port=free_port)
     s.start()
     _streamer_mod._global_streamer = s
     await asyncio.sleep(0.1)
 
-    try:
-        async with websockets.connect(f"ws://localhost:{free_port}") as ws:
-            await asyncio.sleep(0.05)
-            livestream({"default": {"data": 1}})
-            raw = await asyncio.wait_for(ws.recv(), timeout=2.0)
-            data = msgpack.unpackb(raw, timestamp=3)
-            assert data["default"]["data"] == 1
-            assert "sourced_time" in data
-            assert "processed_time" in data
-    finally:
-        _streamer_mod._global_streamer = old_global
+    async with websockets.connect(f"ws://localhost:{free_port}") as ws:
+        await asyncio.sleep(0.05)
+        livestream({"default": {"data": 1}})
+        raw = await asyncio.wait_for(ws.recv(), timeout=2.0)
+        data = msgpack.unpackb(raw, timestamp=3)
+        assert data["default"]["data"] == 1
+        assert "sourced_time" in data
+        assert "processed_time" in data
 
 
 @pytest.mark.asyncio
@@ -133,3 +128,30 @@ async def test_broadcast_latency_under_50ms(streamer, free_port):
         print(f"Broadcast latency: median={median_ms:.1f}ms, "
               f"min={min(latencies):.1f}ms, max={max(latencies):.1f}ms")
         assert median_ms < 50, f"Median latency {median_ms:.1f}ms exceeds 50ms"
+
+
+def test_double_start_is_noop(free_port):
+    """Calling start() twice should not create a second server thread."""
+    s = WebsocketStreamer(port=free_port)
+    s.start()
+    first_thread = s._server_thread
+    s.start()
+    assert s._server_thread is first_thread
+
+
+@pytest.mark.asyncio
+async def test_rapid_broadcasts(streamer, free_port):
+    """All messages arrive in order under rapid-fire broadcasting."""
+    count = 100
+    async with websockets.connect(f"ws://localhost:{free_port}") as ws:
+        await asyncio.sleep(0.05)
+        for i in range(count):
+            streamer.broadcast("default", {"i": i})
+
+        received = []
+        for _ in range(count):
+            raw = await asyncio.wait_for(ws.recv(), timeout=5)
+            msg = msgpack.unpackb(raw, timestamp=3)
+            received.append(msg["default"]["i"])
+
+        assert received == list(range(count))
