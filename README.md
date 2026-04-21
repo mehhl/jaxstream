@@ -2,6 +2,8 @@
 
 High-frequency signal streaming from JAX models via WebSocket.
 
+> **Status:** Published ahead of end-to-end validation. Treat `0.x` as provisional — the API is intended to work as advertised, but hasn't been exercised too much yet.
+
 ## Why
 
 When running JAX models (especially on GPU), extracting intermediate values from JIT-compiled computation graphs is non-trivial. JAX's `io_callback` is the sanctioned way to perform side effects from inside a traced function — and `livestream()` is designed to be passed directly to it.
