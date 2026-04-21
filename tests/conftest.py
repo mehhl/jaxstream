@@ -2,8 +2,8 @@ import socket
 
 import pytest
 
-from livestreaming.content import ContentManagement
-import livestreaming.streamer as _streamer_mod
+from jaxstream.content import ContentManagement
+import jaxstream.streamer as _streamer_mod
 
 
 @pytest.fixture(autouse=True)
