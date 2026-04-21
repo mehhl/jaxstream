@@ -1,5 +1,5 @@
 [project]
-name = "livestreaming"
+name = "jaxstream"
 version = "0.1.0"
 description = "High-frequency signal streaming from JAX models via WebSocket"
 readme = "README.md"

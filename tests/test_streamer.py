@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 import websockets
 
-from livestreaming.streamer import WebsocketStreamer, livestream
-import livestreaming.streamer as _streamer_mod
+from jaxstream.streamer import WebsocketStreamer, livestream
+import jaxstream.streamer as _streamer_mod
 
 
 @pytest.fixture

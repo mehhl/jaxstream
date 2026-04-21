@@ -3,7 +3,7 @@ import msgpack
 import numpy as np
 import pytest
 
-from livestreaming.streamer import WebsocketStreamer
+from jaxstream.streamer import WebsocketStreamer
 
 
 def unpack(packed: bytes):

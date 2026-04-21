@@ -7,7 +7,7 @@ type Content = PyTree[Shaped[ArrayLike, "..."]]
 type Livestream = Hashable
 
 type Serializable = (int | None | bool | float | str | PyTree[Serializable])
-"""Alias for types considered serializable by `livestreaming`."""
+"""Alias for types considered serializable by `jaxstream`."""
 
 from .content import ContentManagement, register_stream, process
 from .streamer import WebsocketStreamer, livestream

@@ -1,4 +1,4 @@
-# livestreaming
+# jaxstream
 
 High-frequency signal streaming from JAX models via WebSocket.
 
@@ -13,7 +13,7 @@ This gives you a drop-in way to tap into any point in a model's forward pass and
 ## Installation
 
 ```bash
-uv add livestreaming
+uv add jaxstream
 ```
 
 ## Quick start
@@ -23,7 +23,7 @@ uv add livestreaming
 Transforms process raw content before it's sent to clients. The "default" stream (identity transform) is always available.
 
 ```python
-from livestreaming import register_stream
+from jaxstream import register_stream
 
 def normalize(raw):
     """Normalize each array to [0, 1]."""
@@ -36,7 +36,7 @@ register_stream("normalized_actions", normalize)
 
 ```python
 from jax.experimental import io_callback
-from livestreaming import livestream
+from jaxstream import livestream
 
 # Inside a JIT-compiled function:
 io_callback(

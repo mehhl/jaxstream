@@ -1,7 +1,7 @@
 import pytest
 
-from livestreaming import register_stream, process
-from livestreaming.content import ContentManagement
+from jaxstream import register_stream, process
+from jaxstream.content import ContentManagement
 
 
 def test_register_and_process():
