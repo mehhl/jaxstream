@@ -20,6 +20,16 @@ def process(raw: Content, stream: Livestream = "default") -> Content:
     return ContentManagement.process(raw, stream)
 
 
+def _is_sampled_call(n: int) -> bool:
+    """True iff `n` (1-indexed call count) is a power of two.
+
+    Validation fires on calls 1, 2, 4, 8, 16, ... — frequent early, sparse later.
+    The premise is that uniform-rate validation past the first few thousand calls
+    gets tuned out, so we taper instead.
+    """
+    return n > 0 and (n & (n - 1)) == 0
+
+
 class ContentManagement:
     """Singleton registry for streams and their transforms."""
 
@@ -41,12 +51,19 @@ class ContentManagement:
         """A function that processes `Content`."""
 
         is_valid_raw: Optional[Callable[[Content], bool]] = None
-        """A function that returns True iff input is valid input for `process`."""
+        """A function that returns True iff input is valid input for `process`.
+
+        Sampled by `ContentManagement.process` on a power-of-two schedule;
+        a False return on a sampled call raises `ValueError`."""
 
         is_valid_processed: Optional[Callable[[Content], bool]] = None
-        """A function that returns True iff input is valid output from `process`."""
+        """A function that returns True iff input is valid output from `process`.
+
+        Sampled by `ContentManagement.process` on a power-of-two schedule;
+        a False return on a sampled call raises `ValueError`."""
 
     _transforms: dict[Livestream, LivestreamTransform] = {"default": LivestreamTransform("default", lambda x: x)}
+    _call_counts: dict[Livestream, int] = {}
 
     def __init__(self):
         raise TypeError(f"{self.__class__.__name__} can't be instantiated")
@@ -67,8 +84,30 @@ class ContentManagement:
             )
         stream_tf = cls.LivestreamTransform(name, transform, valid_raw_fn, valid_processed_fn)
         cls._transforms |= {name: stream_tf}
+        cls._call_counts[name] = 0
 
     @classmethod
     def process(cls, raw: Content, stream: Livestream = "default") -> Content:
-        """Process content according to the transformation with id `stream`."""
-        return cls._transforms[stream].process(raw)
+        """Process content according to the transformation with id `stream`.
+
+        On a power-of-two-indexed call (1st, 2nd, 4th, 8th, ...) any registered
+        `is_valid_raw` / `is_valid_processed` predicates are evaluated; a False
+        return raises `ValueError`. Other calls skip validation entirely.
+        """
+        tf = cls._transforms[stream]
+        cls._call_counts[stream] = cls._call_counts.get(stream, 0) + 1
+        sampled = _is_sampled_call(cls._call_counts[stream])
+
+        if sampled and tf.is_valid_raw is not None and not tf.is_valid_raw(raw):
+            raise ValueError(
+                f"is_valid_raw returned False for stream {stream!r}"
+            )
+
+        result = tf.process(raw)
+
+        if sampled and tf.is_valid_processed is not None and not tf.is_valid_processed(result):
+            raise ValueError(
+                f"is_valid_processed returned False for stream {stream!r}"
+            )
+
+        return result

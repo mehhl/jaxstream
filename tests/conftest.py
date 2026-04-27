@@ -18,9 +18,12 @@ def reset_global_streamer():
 def fresh_registry():
     """Reset ContentManagement registry between tests."""
     original = ContentManagement._transforms.copy()
+    original_counts = ContentManagement._call_counts.copy()
     ContentManagement._transforms = {"default": original["default"]}
+    ContentManagement._call_counts = {}
     yield
     ContentManagement._transforms = original
+    ContentManagement._call_counts = original_counts
 
 
 @pytest.fixture
