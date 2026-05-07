@@ -21,11 +21,12 @@ def process(raw: Content, stream: Livestream = "default") -> Content:
 
 
 def _is_sampled_call(n: int) -> bool:
-    """True iff `n` (1-indexed call count) is a power of two.
+    """True when `n` is 1, 2, 4, 8, 16, ... — used to thin out validation.
 
-    Validation fires on calls 1, 2, 4, 8, 16, ... — frequent early, sparse later.
-    The premise is that uniform-rate validation past the first few thousand calls
-    gets tuned out, so we taper instead.
+    `n` is the 1-indexed count of calls so far. Returning True on doubling
+    intervals means we validate often at first and progressively less often
+    as a stream stays well-behaved, on the premise that uniform-rate checks
+    past the first few thousand calls become noise the operator tunes out.
     """
     return n > 0 and (n & (n - 1)) == 0
 
@@ -53,14 +54,16 @@ class ContentManagement:
         is_valid_raw: Optional[Callable[[Content], bool]] = None
         """A function that returns True iff input is valid input for `process`.
 
-        Sampled by `ContentManagement.process` on a power-of-two schedule;
-        a False return on a sampled call raises `ValueError`."""
+        Checked by `ContentManagement.process` on the 1st, 2nd, 4th, 8th, ...
+        call (the gap doubles each time); a False return raises `ValueError`.
+        Calls in between skip the check entirely."""
 
         is_valid_processed: Optional[Callable[[Content], bool]] = None
         """A function that returns True iff input is valid output from `process`.
 
-        Sampled by `ContentManagement.process` on a power-of-two schedule;
-        a False return on a sampled call raises `ValueError`."""
+        Checked by `ContentManagement.process` on the 1st, 2nd, 4th, 8th, ...
+        call (the gap doubles each time); a False return raises `ValueError`.
+        Calls in between skip the check entirely."""
 
     _transforms: dict[Livestream, LivestreamTransform] = {"default": LivestreamTransform("default", lambda x: x)}
     _call_counts: dict[Livestream, int] = {}
@@ -90,9 +93,10 @@ class ContentManagement:
     def process(cls, raw: Content, stream: Livestream = "default") -> Content:
         """Process content according to the transformation with id `stream`.
 
-        On a power-of-two-indexed call (1st, 2nd, 4th, 8th, ...) any registered
-        `is_valid_raw` / `is_valid_processed` predicates are evaluated; a False
-        return raises `ValueError`. Other calls skip validation entirely.
+        Validators registered on the stream (`is_valid_raw`, `is_valid_processed`)
+        are evaluated on the 1st call, the 2nd, the 4th, the 8th, the 16th, ...
+        — the gap between checks doubles each time. On a checked call a False
+        return raises `ValueError`; calls in between skip validation entirely.
         """
         tf = cls._transforms[stream]
         cls._call_counts[stream] = cls._call_counts.get(stream, 0) + 1
